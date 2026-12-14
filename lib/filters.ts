@@ -135,13 +135,25 @@ export function isSortKey(v: string | undefined): v is SortKey {
   return v === "featured" || v === "price-asc" || v === "price-desc";
 }
 
+/** Whether any unit is sellable: a variant product needs one variant in stock. */
+export function isInStock(p: Product): boolean {
+  return p.hasVariants && p.variants.length > 0
+    ? p.variants.some((v) => v.stock > 0)
+    : p.stock > 0;
+}
+
 /**
  * Return a sorted copy of the list for the given sort key. On a category page
  * (`inCategory`) the default sort is the order the admin dragged the category's
- * products into; the bare catalog keeps featured-first.
+ * products into; the bare catalog keeps featured-first. Whatever the key,
+ * out-of-stock products sink to the end, keeping their relative order.
  */
 export function sortProducts(list: Product[], key: SortKey, inCategory = false): Product[] {
-  const copy = list.slice();
+  const sorted = orderBy(list.slice(), key, inCategory);
+  return [...sorted.filter(isInStock), ...sorted.filter((p) => !isInStock(p))];
+}
+
+function orderBy(copy: Product[], key: SortKey, inCategory: boolean): Product[] {
   switch (key) {
     case "price-asc":
       return copy.sort((a, b) => effectivePrice(a) - effectivePrice(b));
